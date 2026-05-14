@@ -16,7 +16,7 @@ const activeTab = ref<TabKey>(TAB.GENERATE)
 // --- 生成 ---
 const genText = ref('')
 const genSize = ref<128 | 256 | 512 | 1024>(512) // 默认512
-const genEcl = ref<'L' | 'M' | 'Q' | 'H'>('M') // 默认M（中等）
+const genEcl = ref<'L' | 'M' | 'Q' | 'H'>('L')
 const genMargin = ref(3) // 默认3
 const genError = ref<string | null>(null)
 
@@ -345,7 +345,8 @@ function scanLoop(ts: number) {
   if (code?.data) {
     if (continuousActive.value) {
       // 连续扫码：去重（与上一次结果相同则跳过）
-      if (code.data === lastScanContent.value) {
+      if (continuousResults.value.includes(code.data)) {
+        continuousPrompt.value = '此码已识别，请换下一张'
         scheduleScan()
         return
       }
@@ -354,7 +355,7 @@ function scanLoop(ts: number) {
       setToast(`已识别第 ${continuousResults.value.length} 个二维码`)
       continuousPrompt.value = '已识别完成，请切换下一张二维码或点击"结束扫码"'
       // 2 秒冷却期，给用户时间切换二维码
-      continuousCooldownUntil = Date.now() + 2000
+      continuousCooldownUntil = performance.now() + 2000
       scheduleScan()
       return
     }
@@ -557,7 +558,7 @@ onBeforeUnmount(() => {
                 </label>
                 <template v-if="!isScanning">
                   <button v-if="!isContinuousMode" class="btn primary" type="button" @click="startCamera">开始扫描</button>
-                  <button v-else class="btn primary" type="button" @click="startContinuousScan">开始连续扫码</button>
+                  <button v-else class="btn primary" type="button" @click="startContinuousScan">开始扫描</button>
                 </template>
                 <button v-else class="btn danger" type="button" @click="continuousActive ? endContinuousScan() : stopCamera()">
                   {{ continuousActive ? '结束扫码' : '停止' }}
@@ -568,7 +569,7 @@ onBeforeUnmount(() => {
             <div class="videoWrap" :class="{ active: isScanning }">
               <video ref="videoRef" class="video" playsinline muted></video>
               <div class="scanFrame" aria-hidden="true"></div>
-              <div v-if="!isScanning" class="videoHint">{{ isContinuousMode ? '点击"开始连续扫码"以打开摄像头' : '点击"开始扫描"以打开摄像头' }}</div>
+              <div v-if="!isScanning" class="videoHint">{{ isContinuousMode ? '点击"开始扫描"以打开摄像头' : '点击"开始扫描"以打开摄像头' }}</div>
             </div>
 
             <div class="helperRow">
@@ -1178,6 +1179,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.04);
+  margin-right: 12px;
 }
 .continuousToggle input[type='checkbox'] {
   accent-color: var(--accent);
@@ -1204,6 +1206,8 @@ onBeforeUnmount(() => {
   font-size: 14px;
   color: var(--text-h);
   margin-bottom: 8px;
+  word-break: break-all;
+  overflow-wrap: break-word;
 }
 .continuousList {
   list-style: none;
@@ -1231,8 +1235,7 @@ onBeforeUnmount(() => {
   flex: 1;
   font-size: 13px;
   color: var(--text-h);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-all;
+  overflow-wrap: break-word;
 }
 </style>
