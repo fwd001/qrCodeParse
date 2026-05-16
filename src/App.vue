@@ -289,7 +289,7 @@ function startContinuousScan() {
 function endContinuousScan() {
   continuousActive.value = false
   stopCamera()
-  const merged = continuousResults.value.join('\n---\n')
+  const merged = continuousResults.value.join('')
   if (merged) {
     scanResult.value = merged
     addHistory(SCAN_KEY, scanHistory, merged)
@@ -585,18 +585,7 @@ onBeforeUnmount(() => {
               {{ continuousPrompt }}
             </div>
             <div v-if="continuousActive && continuousResults.length > 0" class="continuousResults">
-              <div class="continuousResultsHeader">
-                <span>已识别 {{ continuousResults.length }} 个二维码</span>
-              </div>
-              <ul class="continuousList">
-                <li v-for="(r, idx) in continuousResults" :key="idx">
-                  <div class="continuousItem">
-                    <span class="continuousIndex">#{{ idx + 1 }}</span>
-                    <span class="continuousContent">{{ r }}</span>
-                    <button class="btn small" type="button" @click="copyText(r)">复制</button>
-                  </div>
-                </li>
-              </ul>
+              <pre class="continuousMerged">{{ continuousResults.join('') }}</pre>
             </div>
 
             <div v-if="scanError && !continuousActive" class="alert error">{{ scanError }}</div>
@@ -609,13 +598,6 @@ onBeforeUnmount(() => {
               <pre class="resultText">{{ scanResult }}</pre>
             </div>
             <div v-if="scanError && continuousActive && !scanResult" class="alert error">{{ scanError }}</div>
-            <div v-if="scanResult && continuousActive && !isScanning" class="alert success">
-              <div class="successRow">
-                <div class="successText">合并结果：</div>
-                <button class="btn small" type="button" @click="copyText(scanResult)">复制</button>
-              </div>
-              <pre class="resultText">{{ scanResult }}</pre>
-            </div>
 
             <canvas ref="scanCanvasRef" class="hiddenCanvas"></canvas>
           </div>
@@ -1202,39 +1184,11 @@ onBeforeUnmount(() => {
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
 }
-.continuousResultsHeader {
-  font-size: 14px;
-  color: var(--text-h);
-  margin-bottom: 8px;
-  word-break: break-all;
-  overflow-wrap: break-word;
-}
-.continuousList {
-  list-style: none;
-  padding: 0;
+.continuousMerged {
   margin: 0;
-  display: grid;
-  gap: 8px;
-}
-.continuousItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
-}
-.continuousIndex {
-  font-size: 12px;
-  color: var(--accent);
-  font-family: var(--mono);
-  flex-shrink: 0;
-}
-.continuousContent {
-  flex: 1;
   font-size: 13px;
   color: var(--text-h);
+  white-space: pre-wrap;
   word-break: break-all;
   overflow-wrap: break-word;
 }
