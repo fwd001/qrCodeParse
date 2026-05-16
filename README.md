@@ -1,5 +1,54 @@
-# Vue 3 + TypeScript + Vite
+# 二维码工具
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+一个纯前端的二维码生成与解析工具，基于 Vue 3 + TypeScript + Vite 构建，所有数据均在浏览器本地处理，无需后端服务。
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+## 功能
+
+### 二维码生成
+- 支持任意文本内容（中文、URL、JSON 等），最多 50000 字符
+- 可调节尺寸（128 / 256 / 512 / 1024，默认 512）、容错级别（L / M / Q / H，默认 L）、边距
+- 支持分块生成：超长内容自动按字数切割，生成多个二维码，可左右切换查看
+- 生成后可放大预览、下载 PNG、一键复制内容
+- 本地历史记录，方便复用之前生成的内容
+
+### 二维码解析
+- **摄像头扫码**：调用设备摄像头实时识别二维码
+- **连续扫码**：批量扫描多个二维码并自动拼接结果，适合扫描分段内容
+- **图片解析**：上传 PNG / JPG 图片，自动识别其中的二维码
+- 识别结果支持复制、打开链接（自动检测 URL）
+- 扫描历史记录，随时回溯
+
+## 技术栈
+
+- **框架**：Vue 3（Composition API + `<script setup>`）
+- **语言**：TypeScript
+- **构建工具**：Vite
+- **二维码生成**：[qrcode](https://www.npmjs.com/package/qrcode)
+- **二维码解码**：[jsQR](https://www.npmjs.com/package/jsqr)
+
+## 本地运行
+
+```bash
+# 安装依赖
+pnpm install
+
+# 启动开发服务器
+pnpm dev
+
+# 构建生产版本
+pnpm build
+
+# 预览构建结果
+pnpm preview
+```
+
+## 使用说明
+
+1. 打开页面后，默认进入"生成"标签页，输入内容并点击"生成二维码"即可
+2. 切换到"扫码 / 解析"标签页，可选择摄像头扫码或上传图片解析
+3. 开启"连续扫码"模式后，可依次扫描多个二维码，系统会自动去重并拼接结果
+4. 所有生成和扫描记录自动保存在浏览器本地，可随时清空
+
+## 浏览器兼容性
+
+需要支持 `MediaDevices.getUserMedia`（摄像头）和 `Canvas` API 的现代浏览器。推荐使用 Chrome、Edge、Safari 最新版本。

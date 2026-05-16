@@ -20,9 +20,44 @@ const genEcl = ref<'L' | 'M' | 'Q' | 'H'>('L')
 const genMargin = ref(3) // 默认3
 const genError = ref<string | null>(null)
 
-// 监听生成文本输入，限制长度为1000字
+// --- 分块生成 ---
+const CHUNK_PRESETS = [100, 200, 500, 800] as const
+const chunkSizePreset = ref<number>(500)
+const useCustomChunk = ref(false)
+const customChunkSize = ref<number | null>(null)
+const currentChunkIndex = ref(0)
+
+const effectiveChunkSize = computed(() => {
+  if (useCustomChunk.value && customChunkSize.value != null) {
+    return Math.max(1, Math.min(800, customChunkSize.value))
+  }
+  return chunkSizePreset.value
+})
+
+const genChunks = computed(() => {
+  const text = genText.value
+  if (!text) return []
+  const size = effectiveChunkSize.value
+  const chunks: string[] = []
+  for (let i = 0; i < text.length; i += size) {
+    chunks.push(text.slice(i, i + size))
+  }
+  return chunks
+})
+
+const totalChunks = computed(() => genChunks.value.length)
+
+watch(genText, () => {
+  currentChunkIndex.value = 0
+})
+
+watch([chunkSizePreset, useCustomChunk, customChunkSize], () => {
+  currentChunkIndex.value = 0
+})
+
+// 监听生成文本输入，限制长度为50000字
 watch(genText, (newValue) => {
-  const maxLength = 1000
+  const maxLength = 50000
   if (newValue.length > maxLength) {
     genText.value = newValue.substring(0, maxLength)
   }
@@ -36,6 +71,7 @@ const modalOpen = ref(false)
 const modalTitle = ref('预览')
 const modalText = ref<string | null>(null)
 const modalCanvasRef = ref<HTMLCanvasElement | null>(null)
+const modalChunkIndex = ref(0)
 const toast = ref<string | null>(null)
 let toastTimer: number | null = null
 
@@ -163,7 +199,8 @@ async function generateQr() {
   }
   const canvas = qrCanvasRef.value
   if (!canvas) return
-  await renderQrToCanvas(canvas, text, genSize.value, genEcl.value, genMargin.value)
+  const chunk = genChunks.value[currentChunkIndex.value] || text
+  await renderQrToCanvas(canvas, chunk, genSize.value, genEcl.value, genMargin.value)
   hasQr.value = true
   addHistory(GEN_KEY, genHistory, text)
 }
@@ -171,14 +208,35 @@ async function generateQr() {
 async function openQrPreview() {
   if (!hasQr.value) return
   modalTitle.value = '二维码预览'
-  modalText.value = genText.value.trim()
+  modalChunkIndex.value = currentChunkIndex.value
   modalOpen.value = true
+  await nextTick()
+  await renderModalChunk()
+}
+
+async function renderModalChunk() {
+  const chunk = genChunks.value[modalChunkIndex.value]
+  modalText.value = chunk || genText.value.trim()
   await nextTick()
   const canvas = modalCanvasRef.value
   const text = modalText.value || ''
   if (canvas && text) {
     const previewSize = Math.min(1024, Math.max(512, genSize.value))
     await renderQrToCanvas(canvas, text, previewSize, genEcl.value, genMargin.value)
+  }
+}
+
+function modalPrevChunk() {
+  if (modalChunkIndex.value > 0) {
+    modalChunkIndex.value--
+    renderModalChunk()
+  }
+}
+
+function modalNextChunk() {
+  if (modalChunkIndex.value < totalChunks.value - 1) {
+    modalChunkIndex.value++
+    renderModalChunk()
   }
 }
 
@@ -476,15 +534,40 @@ onBeforeUnmount(() => {
           <label class="field">
             <div class="label">内容（支持中文 / URL / JSON）</div>
             <textarea v-model="genText" class="textarea" rows="4" placeholder="请输入任意字符串…"></textarea>
+            <div class="charCount">{{ genText.length }} / 50000 字符</div>
           </label>
+
+          <div class="row">
+            <label class="field">
+              <div class="label">分块字数</div>
+              <div class="chunkSizeRow">
+                <select v-model="chunkSizePreset" class="select" :disabled="useCustomChunk">
+                  <option v-for="n in CHUNK_PRESETS" :key="n" :value="n">{{ n }}{{ n === 500 ? '（默认）' : '' }}</option>
+                </select>
+                <label class="customToggle">
+                  <input type="checkbox" v-model="useCustomChunk" />
+                  <span>自定义</span>
+                </label>
+                <input
+                  v-if="useCustomChunk"
+                  v-model.number="customChunkSize"
+                  class="input chunkCustomInput"
+                  type="number"
+                  min="1"
+                  max="800"
+                  placeholder="1-800"
+                />
+              </div>
+            </label>
+          </div>
 
           <div class="row">
             <label class="field">
               <div class="label">尺寸</div>
               <select v-model="genSize" class="select">
                 <option :value="128">128</option>
-                <option :value="256">256（默认）</option>
-                <option :value="512">512</option>
+                <option :value="256">256</option>
+                <option :value="512">512（默认）</option>
                 <option :value="1024">1024</option>
               </select>
             </label>
@@ -492,10 +575,10 @@ onBeforeUnmount(() => {
             <label class="field">
               <div class="label">容错级别</div>
               <select v-model="genEcl" class="select">
-                <option value="L">L</option>
+                <option value="L">L（默认）</option>
                 <option value="M">M</option>
                 <option value="Q">Q</option>
-                <option value="H">H（默认）</option>
+                <option value="H">H</option>
               </select>
             </label>
 
@@ -516,10 +599,18 @@ onBeforeUnmount(() => {
 
         <div class="result">
           <div class="qrWrap" :class="{ empty: !hasQr }">
+            <div v-if="hasQr && totalChunks > 1" class="chunkNav">
+              <button class="btn small chunkNavBtn" type="button" :disabled="currentChunkIndex === 0" @click="currentChunkIndex--; generateQr()">上一张</button>
+              <span class="chunkIndicator">第 {{ currentChunkIndex + 1 }} / {{ totalChunks }} 张</span>
+              <button class="btn small chunkNavBtn" type="button" :disabled="currentChunkIndex >= totalChunks - 1" @click="currentChunkIndex++; generateQr()">下一张</button>
+            </div>
             <button class="qrButton" type="button" :disabled="!hasQr" @click="openQrPreview" title="点击放大预览">
               <canvas ref="qrCanvasRef" class="qrCanvas" :class="{ faded: !hasQr }"></canvas>
             </button>
             <div v-if="!hasQr" class="placeholder">生成后会在这里显示二维码</div>
+            <div v-if="hasQr && totalChunks > 1" class="chunkHint">
+              共 {{ totalChunks }} 个二维码（每 {{ effectiveChunkSize }} 字分割），点击左右按钮切换
+            </div>
           </div>
 
           <div class="history">
@@ -632,6 +723,11 @@ onBeforeUnmount(() => {
 
         <div class="modalBody">
           <div v-if="modalTitle === '二维码预览'" class="modalCanvasWrap">
+            <div v-if="totalChunks > 1" class="chunkNav">
+              <button class="btn small chunkNavBtn" type="button" :disabled="modalChunkIndex === 0" @click="modalPrevChunk">上一张</button>
+              <span class="chunkIndicator">第 {{ modalChunkIndex + 1 }} / {{ totalChunks }} 张</span>
+              <button class="btn small chunkNavBtn" type="button" :disabled="modalChunkIndex >= totalChunks - 1" @click="modalNextChunk">下一张</button>
+            </div>
             <canvas ref="modalCanvasRef" class="modalCanvas"></canvas>
           </div>
           <div v-else class="modalCanvasWrap">
@@ -750,6 +846,38 @@ onBeforeUnmount(() => {
 .select:focus {
   border-color: var(--accent-border);
   box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.charCount {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text);
+  text-align: right;
+}
+
+.chunkSizeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chunkCustomInput {
+  width: 80px;
+}
+
+.customToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-h);
+  user-select: none;
+  white-space: nowrap;
+}
+.customToggle input[type='checkbox'] {
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .row {
@@ -886,6 +1014,27 @@ onBeforeUnmount(() => {
 }
 .qrCanvas.faded {
   opacity: 0;
+}
+
+.chunkNav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.chunkNavBtn {
+  min-width: 70px;
+}
+.chunkIndicator {
+  font-size: 13px;
+  color: var(--text-h);
+  white-space: nowrap;
+}
+.chunkHint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text);
 }
 
 .history {
