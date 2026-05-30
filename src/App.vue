@@ -244,6 +244,47 @@ function closeModal() {
   modalOpen.value = false
 }
 
+function handleChunkKeydown(e: KeyboardEvent) {
+  // 模态框内的分块导航
+  if (modalOpen.value && modalTitle.value === '二维码预览' && totalChunks.value > 1) {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      modalPrevChunk()
+      return
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      modalNextChunk()
+      return
+    }
+    return
+  }
+  // 主页面的分块导航
+  if (activeTab.value === TAB.GENERATE && hasQr.value && totalChunks.value > 1 && !modalOpen.value) {
+    if (e.key === 'ArrowLeft' && currentChunkIndex.value > 0) {
+      e.preventDefault()
+      currentChunkIndex.value--
+      generateQr()
+    } else if (e.key === 'ArrowRight' && currentChunkIndex.value < totalChunks.value - 1) {
+      e.preventDefault()
+      currentChunkIndex.value++
+      generateQr()
+    }
+  }
+}
+
+onMounted(() => {
+  genHistory.value = readHistory(GEN_KEY)
+  scanHistory.value = readHistory(SCAN_KEY)
+  window.addEventListener('keydown', handleChunkKeydown)
+})
+
+onBeforeUnmount(() => {
+  stopCamera()
+  if (toastTimer != null) window.clearTimeout(toastTimer)
+  window.removeEventListener('keydown', handleChunkKeydown)
+})
+
 function downloadCanvasPng(canvas: HTMLCanvasElement, filename: string) {
   const url = canvas.toDataURL('image/png')
   const a = document.createElement('a')
@@ -1212,7 +1253,7 @@ onBeforeUnmount(() => {
   max-height: 90vh;
   border-radius: 16px;
   border: 1px solid var(--border);
-  background: rgba(22, 23, 29, 0.92);
+  background: var(--bg);
   color: var(--text-h);
   box-shadow: var(--shadow);
   overflow-y: auto;
@@ -1226,6 +1267,7 @@ onBeforeUnmount(() => {
 }
 .modalTitle {
   font-size: 14px;
+  color: var(--text-h);
 }
 .modalBody {
   padding: 14px;
@@ -1268,6 +1310,7 @@ onBeforeUnmount(() => {
 }
 .modalTextTitle {
   font-size: 14px;
+  color: var(--text-h);
 }
 .modalTextActions {
   display: flex;
