@@ -313,6 +313,14 @@ async function copyText(text: string) {
 const canOpenUrl = computed(() => (modalText.value ? isProbablyUrl(modalText.value) : false))
 
 // --- 扫码：摄像头 ---
+function startScan() {
+  if (isContinuousMode.value) {
+    startContinuousScan()
+  } else {
+    startCamera()
+  }
+}
+
 async function startCamera() {
   scanError.value = null
   scanResult.value = null
@@ -351,7 +359,6 @@ async function startCamera() {
 
 function stopCamera() {
   isScanning.value = false
-  continuousActive.value = false
   continuousPrompt.value = null
   if (rafId != null) {
     cancelAnimationFrame(rafId)
@@ -442,7 +449,14 @@ function scanLoop(ts: number) {
   const code = jsQR(img.data, img.width, img.height)
 
   if (code?.data) {
-    if (continuousActive.value) {
+    // 连续扫码路径：continuousActive 为 true，或 isContinuousMode 勾选状态兜底
+    if (continuousActive.value || isContinuousMode.value) {
+      // 确保连续模式状态正确
+      if (!continuousActive.value) {
+        continuousActive.value = true
+        continuousResults.value = []
+        continuousCooldownUntil = 0
+      }
       // 连续扫码：去重（与上一次结果相同则跳过）
       if (continuousResults.value.includes(code.data)) {
         continuousPrompt.value = '此码已识别，请换下一张'
@@ -689,8 +703,7 @@ onBeforeUnmount(() => {
                   <span>连续扫码</span>
                 </label>
                 <template v-if="!isScanning">
-                  <button v-if="!isContinuousMode" class="btn primary" type="button" @click="startCamera">开始扫描</button>
-                  <button v-else class="btn primary" type="button" @click="startContinuousScan">开始扫描</button>
+                  <button class="btn primary" type="button" @click="startScan">开始扫描</button>
                 </template>
                 <button v-else class="btn danger" type="button" @click="continuousActive ? endContinuousScan() : stopCamera()">
                   {{ continuousActive ? '结束扫码' : '停止' }}
