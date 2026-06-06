@@ -21,7 +21,7 @@ const genMargin = ref(3) // 默认3
 const genError = ref<string | null>(null)
 
 // --- 分块生成 ---
-const CHUNK_PRESETS = [100, 200, 500, 800] as const
+const CHUNK_PRESETS = [200, 300, 400, 500, 600, 700, 800] as const
 const chunkSizePreset = ref<number>(500)
 const useCustomChunk = ref(false)
 const customChunkSize = ref<number | null>(null)
@@ -900,6 +900,11 @@ onBeforeUnmount(() => {
 .select:focus {
   border-color: var(--accent-border);
   box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.select option {
+  background: var(--bg);
+  color: var(--text-h);
 }
 
 .charCount {
